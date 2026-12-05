@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import com.BHPages.session.SavedGear;
+import com.BHPages.session.SessionHandler;
 import com.google.gson.Gson;
 import org.junit.Test;
 
@@ -41,7 +42,8 @@ public class BHP_MaxHitTest
         assertEquals("71", BHP_MaxHit.Weapon.ARMADYL_GODSWORD.special(maxHit)); //floor(floor(52 * 1.1) * 1.25)
         assertEquals("57+25", BHP_MaxHit.Weapon.ANCIENT_GODSWORD.special(maxHit));
         assertEquals("52/91", BHP_MaxHit.Weapon.VESTAS_SPEAR.special(maxHit)); //52 + floor(52 * 0.75)
-        assertEquals("", BHP_MaxHit.Weapon.ELDER_MAUL.special(maxHit));
+        assertEquals("52", BHP_MaxHit.Weapon.ELDER_MAUL.special(maxHit)); //has a special, with no extra damage
+        assertEquals("", BHP_MaxHit.Weapon.ABYSSAL_WHIP.special(maxHit)); //no special at all
 
         //osrs wiki "Dragon claws": the highest sequence against players is 45-22-11-12, 90 in total (a max hit of 46)
         assertEquals("45/90", BHP_MaxHit.Weapon.DRAGON_CLAWS.special(46));
@@ -93,6 +95,11 @@ public class BHP_MaxHitTest
         assertEquals("48/96", special(BHP_MaxHit.Weapon.DARK_BOW, 112, 40, 23)); //38 * 1.5 = 57, capped
         //amethyst arrows: floor(0.5 + 148 * 129 / 640) = 30, floor(30 * 1.3) = 39
         assertEquals("39/78", BHP_MaxHit.Weapon.DARK_BOW.special(112, 10, 23, BHP_MaxHit.Arrow.AMETHYST, null, null));
+
+        //the heavy ballista's own +15 comes with the gear, its dragon javelins (+150) are added here:
+        //floor(0.5 + 148 * (15 + 150 + 64) / 640) = 53, floor(53 * 1.25) = 66
+        assertEquals("53", hit(BHP_MaxHit.Weapon.HEAVY_BALLISTA, 112, 15, 23));
+        assertEquals("66", special(BHP_MaxHit.Weapon.HEAVY_BALLISTA, 112, 15, 23));
     }
 
     @Test
@@ -176,6 +183,9 @@ public class BHP_MaxHitTest
         //a hand edited entry that would break the list is not valid
         assertFalse(gson.fromJson("{\"weaponName\":\"Abyssal whip\",\"gear\":[1,2]}", SavedGear.class).valid());
         assertFalse(gson.fromJson("{}", SavedGear.class).valid());
+
+        //found again however the name was typed
+        assertEquals(SessionHandler.gearKey("Zezima"), SessionHandler.gearKey(" zezima "));
     }
 
     @Test

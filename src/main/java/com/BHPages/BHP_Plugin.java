@@ -117,6 +117,8 @@ public class BHP_Plugin extends Plugin {
 		{
 			BHPNotesPanel.showBossPanel(true);
 		}
+
+		BHPNotesPanel.showMaxHitPanel(config.maxHitPanel());
 	}
 
 	@Override
@@ -151,6 +153,8 @@ public class BHP_Plugin extends Plugin {
 			{
 				BHPNotesPanel.showBossPanel(false);
 			}
+
+			BHPNotesPanel.showMaxHitPanel(config.maxHitPanel());
 		}
 	}
 

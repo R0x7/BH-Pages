@@ -54,6 +54,17 @@ public interface BHP_Config extends Config
 		return false;
 	}
 
+	@ConfigItem(
+			position = 5,
+			keyName = "maxHitPanel",
+			name = "Show max hit estimate",
+			description = "Add the max hit estimate (Inspect gear) below LMS/BH kc"
+	)
+	default boolean maxHitPanel()
+	{
+		return true;
+	}
+
 	//managed from the dropdown in the notes panel, the granite maul is always listed so it isn't stored here
 	@ConfigItem(
 			keyName = "maxHitWeapons",

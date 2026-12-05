@@ -10,6 +10,7 @@ import java.io.*;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Collections;
 import java.util.Set;
@@ -57,8 +58,14 @@ public class SessionHandler
             Map<String, SavedGear> loaded = gson.fromJson(reader, type);
             if (loaded != null)
             {
-                loaded.values().removeIf(gear -> gear == null || !gear.valid());
-                playerGear = loaded;
+                //files saved before the names were lower-cased are re-keyed here
+                loaded.forEach((name, gear) ->
+                {
+                    if (gear != null && gear.valid())
+                    {
+                        playerGear.put(gearKey(name), gear);
+                    }
+                });
             }
         }
         catch (IOException | JsonParseException e)
@@ -70,12 +77,12 @@ public class SessionHandler
     //null when the player's gear was never inspected
     public SavedGear getGearForPlayer(String playerName)
     {
-        return playerGear.get(playerName);
+        return playerGear.get(gearKey(playerName));
     }
 
     public void updateGear(String playerName, SavedGear gear)
     {
-        playerGear.put(sanitize(playerName), gear);
+        playerGear.put(gearKey(playerName), gear);
 
         try (Writer writer = new OutputStreamWriter(new FileOutputStream(gearFile), StandardCharsets.UTF_8))
         {
@@ -175,7 +182,13 @@ public class SessionHandler
         return playerNotes.getOrDefault(playerName, "");
     }
 
-    private String sanitize(String input)
+    //Gear is saved under the lower-cased name: a target is assigned as "Zezima" but searched for as "zezima"
+    public static String gearKey(String playerName)
+    {
+        return sanitize(playerName).toLowerCase(Locale.ROOT);
+    }
+
+    private static String sanitize(String input)
     {
         if (input == null)
         {

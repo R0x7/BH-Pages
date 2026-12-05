@@ -12,6 +12,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.base.Strings;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.Experience;
 import net.runelite.api.Player;
 import net.runelite.api.PlayerComposition;
@@ -37,6 +38,7 @@ import java.awt.*;
 import java.awt.event.*;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -86,9 +88,12 @@ public class BHP_NotesPanel extends JPanel
     private final JComboBox<BHP_MaxHit.Bolt> boltBox = new JComboBox<>(BHP_MaxHit.Bolt.values());
     private final JComboBox<BHP_MaxHit.Spell> spellBox = new JComboBox<>(BHP_MaxHit.Spell.values());
     private final JComboBox<String> weaponBox = new JComboBox<>();
+    private final JPanel maxHitPanel = new JPanel(new GridLayout(0, 1, 0, 5));
     private final JPanel maxHitResults = new JPanel(new GridBagLayout());
 
     //All indexed by BHP_MaxHit.MELEE / RANGED / MAGIC.
+    //the opponent the levels and gear below belong to: the last name looked up, not what is being typed in the search bar
+    private String lookedUp = "";
     //opponent strength, ranged and magic levels from the hiscores, -1 when unknown
     private final int[] oppLevel = {-1, -1, -1};
     //the opponent's visible gear: read by "Inspect gear", or the saved one from the last time they were inspected. null when neither.
@@ -99,6 +104,8 @@ public class BHP_NotesPanel extends JPanel
     private final Set<String> oppWeapons = new LinkedHashSet<>();
     //every weapon inspected or loaded this session, by item name. Used for the weapons BHP_MaxHit.Weapon doesn't have.
     private final Map<String, SavedGear> seenWeapons = new HashMap<>();
+    //item stats of the weapons BHP_MaxHit.Weapon has, see loadWeaponStats()
+    private final Map<BHP_MaxHit.Weapon, ItemEquipmentStats> weaponStats = new EnumMap<>(BHP_MaxHit.Weapon.class);
 
     //Runescape character usernames are limited to 12 chars
     int MAX_USERNAME_LENGTH = 12;
@@ -385,7 +392,6 @@ public class BHP_NotesPanel extends JPanel
         add(minigamePanel, c);
 
         //max hit estimate: ring & prayer are not visible on other players so they are picked manually
-        JPanel maxHitPanel = new JPanel(new GridLayout(0, 1, 0, 5));
         maxHitPanel.setBackground(ColorScheme.DARK_GRAY_COLOR);
 
         JButton inspectButton = new JButton("Inspect gear");
@@ -429,8 +435,7 @@ public class BHP_NotesPanel extends JPanel
 
             //the prompt sits where the always listed granite maul (first in the enum) would be, so the indexes line up
             BHP_MaxHit.Weapon weapon = BHP_MaxHit.Weapon.values()[index];
-            Set<BHP_MaxHit.Weapon> listed = EnumSet.noneOf(BHP_MaxHit.Weapon.class);
-            listed.addAll(BHPconfig.maxHitWeapons());
+            Set<BHP_MaxHit.Weapon> listed = listedWeapons();
             if (!listed.remove(weapon))
             {
                 listed.add(weapon);
@@ -535,6 +540,8 @@ public class BHP_NotesPanel extends JPanel
         }
 
         //new opponent: forget the last one's levels and gear, and bring back this one's gear from the last time they were inspected
+        lookedUp = lookup;
+        loadWeaponStats();
         Arrays.fill(oppLevel, -1);
         oppWeapons.clear();
         oppGear = null;
@@ -677,8 +684,9 @@ public class BHP_NotesPanel extends JPanel
     //What was read is saved for the opponent, like their note.
     private void inspectGear()
     {
-        final String playerName = opp_nameText.getText();
+        final String playerName = lookedUp;
         final String name = Text.toJagexName(playerName);
+        loadWeaponStats();
 
         clientThread.invoke(() ->
         {
@@ -724,9 +732,7 @@ public class BHP_NotesPanel extends JPanel
 
                 ItemStats stats = itemManager.getItemStats(itemId);
                 ItemEquipmentStats equipment = stats == null ? null : stats.getEquipment();
-                int[] item = equipment == null
-                        ? new int[3]
-                        : new int[]{equipment.getStr(), equipment.getRstr(), Math.round(equipment.getMdmg() * 10)};
+                int[] item = equipment == null ? new int[3] : bonuses(equipment);
                 String itemName = client.getItemDefinition(itemId).getName();
                 for (int style = 0; style < 3; style++)
                 {
@@ -788,10 +794,64 @@ public class BHP_NotesPanel extends JPanel
         updateMaxHit();
     }
 
+    //strength, ranged strength and magic damage (in tenths of a percent) of an item, indexed by style
+    private static int[] bonuses(ItemEquipmentStats equipment)
+    {
+        return new int[]{equipment.getStr(), equipment.getRstr(), Math.round(equipment.getMdmg() * 10)};
+    }
+
+    //Reads the item stats of the weapons in BHP_MaxHit.Weapon. Item stats are only safe to read on the client thread and RuneLite
+    //downloads them when it starts, so this runs at every lookup and inspect until they are all there. Their rows read "?" until then.
+    private void loadWeaponStats()
+    {
+        if (weaponStats.size() == BHP_MaxHit.Weapon.values().length)
+        {
+            return;
+        }
+
+        clientThread.invokeLater(() ->
+        {
+            if (client.getGameState().ordinal() < GameState.LOGIN_SCREEN.ordinal())
+            {
+                return false; //the game cache isn't loaded yet, try again
+            }
+
+            Map<BHP_MaxHit.Weapon, ItemEquipmentStats> loaded = new EnumMap<>(BHP_MaxHit.Weapon.class);
+            for (BHP_MaxHit.Weapon weapon : BHP_MaxHit.Weapon.values())
+            {
+                ItemStats stats = itemManager.getItemStats(weapon.itemId);
+                if (stats != null && stats.getEquipment() != null)
+                {
+                    loaded.put(weapon, stats.getEquipment());
+                }
+            }
+            SwingUtilities.invokeLater(() ->
+            {
+                weaponStats.putAll(loaded);
+                updateMaxHit();
+            });
+            return true;
+        });
+    }
+
+    //The weapons the user has listed. A weapon that was renamed or removed since it was saved comes back from the config as null.
+    private Set<BHP_MaxHit.Weapon> listedWeapons()
+    {
+        Set<BHP_MaxHit.Weapon> listed = EnumSet.noneOf(BHP_MaxHit.Weapon.class);
+        for (BHP_MaxHit.Weapon weapon : BHPconfig.maxHitWeapons())
+        {
+            if (weapon != null)
+            {
+                listed.add(weapon);
+            }
+        }
+        return listed;
+    }
+
     //Each weapon reads "Add ..." or "Remove ..." depending on whether it is in the list
     private void updateWeaponBox()
     {
-        Set<BHP_MaxHit.Weapon> listed = BHPconfig.maxHitWeapons();
+        Set<BHP_MaxHit.Weapon> listed = listedWeapons();
 
         weaponBox.removeAllItems();
         weaponBox.addItem("Add / remove weapon...");
@@ -828,8 +888,7 @@ public class BHP_NotesPanel extends JPanel
                 addOtherRow(weaponName);
             }
 
-            Set<BHP_MaxHit.Weapon> listed = EnumSet.noneOf(BHP_MaxHit.Weapon.class);
-            listed.addAll(BHPconfig.maxHitWeapons());
+            Set<BHP_MaxHit.Weapon> listed = listedWeapons();
             for (String name : oppWeapons)
             {
                 BHP_MaxHit.Weapon weapon = BHP_MaxHit.Weapon.named(name);
@@ -884,15 +943,16 @@ public class BHP_NotesPanel extends JPanel
     private void addWeaponRow(String name, BHP_MaxHit.Weapon weapon)
     {
         int style = weapon.style;
-        if (oppLevel[style] < 1)
+        ItemEquipmentStats stats = weaponStats.get(weapon);
+        if (stats == null || oppLevel[style] < 1)
         {
-            addMaxHitRow(name, "?", ""); //level not on the hiscores
+            addMaxHitRow(name, "?", ""); //item stats not loaded yet, or level not on the hiscores
             return;
         }
 
         int boosted = boosted(style);
         int prayer = prayerPercent(style);
-        int bonus = bonusWith(style, weapon.strengthBonus, weapon.twoHanded);
+        int bonus = bonusWith(style, bonuses(stats)[style], stats.isTwoHanded());
         BHP_MaxHit.Arrow arrow = arrowBox.getItemAt(arrowBox.getSelectedIndex());
         BHP_MaxHit.Bolt bolt = boltBox.getItemAt(boltBox.getSelectedIndex());
         BHP_MaxHit.Spell spell = spellBox.getItemAt(spellBox.getSelectedIndex());
@@ -1194,6 +1254,12 @@ public class BHP_NotesPanel extends JPanel
     private void postSaveMsg(String msg)
     {
         BHPplugin.chatGameMessage(msg);
+    }
+
+    public void showMaxHitPanel(boolean option)
+    {
+        maxHitPanel.setVisible(option);
+        maxHitResults.setVisible(option);
     }
 
     public void showBossPanel(Boolean option)

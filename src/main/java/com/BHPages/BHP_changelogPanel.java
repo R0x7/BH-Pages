@@ -57,6 +57,8 @@ public class BHP_changelogPanel extends JPanel
                         "<li><font color='orange'>Fixed:</font> Right-click lookup not working when player offscreen / out of distance.</li>" +
                         "<li><font color='green'>Added:</font> Autocorrect now indexes saved players.</li>" +
                         "<li><font color='orange'>Fixed:</font> Being assigned a target doesn't trigger auto-open due to in-game message format change.</li>" +
+                        "<li><font color='green'>Added:</font> Max hit estimate - \"Inspect gear\" reads your opponent's worn gear & lists the hit & special attack max hit of their weapons.</li>" +
+                        "<li><font color='green'>Added:</font> Option to hide the max hit estimate.</li>" +
                         "</ul>" +
                         "</body>" +
                         "</html>";
