@@ -3,6 +3,7 @@ package com.BHPages;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.Range;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -63,6 +64,18 @@ public interface BHP_Config extends Config
 	default boolean maxHitPanel()
 	{
 		return true;
+	}
+
+	@Range(min = 1)
+	@ConfigItem(
+			position = 6,
+			keyName = "maxSavedWeapons",
+			name = "Saved weapons per opponent",
+			description = "How many different weapons are remembered for each opponent you inspect, the most recent ones are kept. Lower it to keep the saved gear file small."
+	)
+	default int maxSavedWeapons()
+	{
+		return 3;
 	}
 
 	//managed from the dropdown in the notes panel, the granite maul is always listed so it isn't stored here
