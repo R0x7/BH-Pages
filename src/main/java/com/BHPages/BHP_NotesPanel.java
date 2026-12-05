@@ -95,7 +95,7 @@ public class BHP_NotesPanel extends JPanel
     private SavedGear oppGear;
     //true while oppGear is the saved one and not what they are wearing now
     private boolean lastSeen;
-    //this opponent's weapons by item name: their saved one and the ones inspected since they were looked up
+    //this opponent's saved weapons by item name, at most the "Saved weapons per opponent" config
     private final Set<String> oppWeapons = new LinkedHashSet<>();
     //every weapon inspected or loaded this session, by item name. Used for the weapons BHP_MaxHit.Weapon doesn't have.
     private final Map<String, SavedGear> seenWeapons = new HashMap<>();
@@ -538,8 +538,8 @@ public class BHP_NotesPanel extends JPanel
         Arrays.fill(oppLevel, -1);
         oppWeapons.clear();
         oppGear = null;
-        SavedGear saved = sessionHandler.getGearForPlayer(lookup);
-        if (saved != null)
+        List<SavedGear> saved = sessionHandler.getGearForPlayer(lookup, maxSavedWeapons());
+        if (!saved.isEmpty())
         {
             showGear(saved, true);
             maxHitResults.setToolTipText("<html>Their gear from the last time you inspected them.<br>Press Inspect gear when they are in range to read what they wear now.</html>");
@@ -760,8 +760,9 @@ public class BHP_NotesPanel extends JPanel
                     .append("amethyst arrows at best, crossbows other than the rune crossbow fire the dragon<br>")
                     .append("bolt version and the ballista dragon javelins. Magic weapons cast the picked spell.<br>")
                     .append("Ruby bolts only add damage when 20% of your hitpoints beats the max hit, 121 hitpoints assumed.<br>")
-                    .append("Weapons you have inspected on this opponent stay listed, and their last gear is saved for<br>")
-                    .append("the next time you look them up. A weapon the plugin has no rules for gets its own stats<br>")
+                    .append("The last weapons you inspected on this opponent stay listed and are saved with their last<br>")
+                    .append("gear for the next time you look them up, how many is set in the plugin config.<br>")
+                    .append("A weapon the plugin has no rules for gets its own stats<br>")
                     .append("and no special attack.<br>")
                     .append("The soulreaper axe assumes 5 stacks. Set effects and burns are not included.</html>");
 
@@ -769,21 +770,31 @@ public class BHP_NotesPanel extends JPanel
             SwingUtilities.invokeLater(() ->
             {
                 maxHitResults.setToolTipText(details.toString());
-                showGear(inspected, false);
-                sessionHandler.updateGear(playerName, inspected);
+                showGear(sessionHandler.updateGear(playerName, inspected, maxSavedWeapons()), false);
             });
         });
     }
 
-    //Lists the max hits for the given gear: just inspected, or the saved one of an opponent who isn't in view yet
-    private void showGear(SavedGear gear, boolean saved)
+    //the config is a number typed by the user, anything under 1 would leave nothing to list
+    private int maxSavedWeapons()
     {
-        oppGear = gear;
+        return Math.max(1, BHPconfig.maxSavedWeapons());
+    }
+
+    //Lists the max hits for the opponent's saved gear, most recent first: the first one was just inspected,
+    //or is the last one of an opponent who isn't in view yet. The others are only listed for their weapon.
+    private void showGear(List<SavedGear> gears, boolean saved)
+    {
+        oppGear = gears.get(0);
         lastSeen = saved;
-        seenWeapons.put(gear.getWeaponName(), gear);
-        if (!gear.getWeaponName().equals("Unarmed"))
+        oppWeapons.clear();
+        for (SavedGear gear : gears)
         {
-            oppWeapons.add(gear.getWeaponName());
+            seenWeapons.put(gear.getWeaponName(), gear);
+            if (!gear.getWeaponName().equals("Unarmed"))
+            {
+                oppWeapons.add(gear.getWeaponName());
+            }
         }
         updateMaxHit();
     }

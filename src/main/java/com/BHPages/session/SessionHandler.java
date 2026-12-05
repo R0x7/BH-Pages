@@ -1,6 +1,7 @@
 package com.BHPages.session;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import net.runelite.client.RuneLite;
@@ -9,7 +10,9 @@ import javax.inject.Inject;
 import java.io.*;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Collections;
 import java.util.Set;
@@ -25,7 +28,8 @@ public class SessionHandler
     private Map<String, String> playerNotes = new HashMap<>();
     private static final String GEAR_FILE_NAME = "player_gear.json";
     private final File gearFile;
-    private Map<String, SavedGear> playerGear = new HashMap<>();
+    //most recent first
+    private final Map<String, List<SavedGear>> playerGear = new HashMap<>();
 
     private static final Logger log = LoggerFactory.getLogger(SessionHandler.class);
 
@@ -53,12 +57,18 @@ public class SessionHandler
 
         try (Reader reader = new InputStreamReader(new FileInputStream(gearFile), StandardCharsets.UTF_8))
         {
-            Type type = new TypeToken<Map<String, SavedGear>>() {}.getType();
-            Map<String, SavedGear> loaded = gson.fromJson(reader, type);
+            Type type = new TypeToken<Map<String, JsonElement>>() {}.getType();
+            Map<String, JsonElement> loaded = gson.fromJson(reader, type);
             if (loaded != null)
             {
-                loaded.values().removeIf(gear -> gear == null || !gear.valid());
-                playerGear = loaded;
+                for (Map.Entry<String, JsonElement> entry : loaded.entrySet())
+                {
+                    List<SavedGear> saved = SavedGear.load(gson, entry.getValue());
+                    if (!saved.isEmpty())
+                    {
+                        playerGear.put(entry.getKey(), saved);
+                    }
+                }
             }
         }
         catch (IOException | JsonParseException e)
@@ -67,15 +77,21 @@ public class SessionHandler
         }
     }
 
-    //null when the player's gear was never inspected
-    public SavedGear getGearForPlayer(String playerName)
+    //The player's last max different weapons, most recent first. Empty when their gear was never inspected.
+    public List<SavedGear> getGearForPlayer(String playerName, int max)
     {
-        return playerGear.get(playerName);
+        List<SavedGear> saved = playerGear.getOrDefault(playerName, Collections.emptyList());
+        return new ArrayList<>(saved.subList(0, Math.min(max, saved.size())));
     }
 
-    public void updateGear(String playerName, SavedGear gear)
+    //Returns what is now saved for the player
+    public List<SavedGear> updateGear(String playerName, SavedGear gear, int max)
     {
-        playerGear.put(sanitize(playerName), gear);
+        playerName = sanitize(playerName);
+        List<SavedGear> updated = SavedGear.remember(playerGear.getOrDefault(playerName, Collections.emptyList()), gear, max);
+        playerGear.put(playerName, updated);
+        //a lowered limit also shrinks what was saved for everyone else
+        playerGear.replaceAll((name, saved) -> saved.size() > max ? new ArrayList<>(saved.subList(0, max)) : saved);
 
         try (Writer writer = new OutputStreamWriter(new FileOutputStream(gearFile), StandardCharsets.UTF_8))
         {
@@ -85,6 +101,7 @@ public class SessionHandler
         {
             log.error("failed to save BH-Pages gear data..", e);
         }
+        return updated;
     }
 
     public void loadNotes()

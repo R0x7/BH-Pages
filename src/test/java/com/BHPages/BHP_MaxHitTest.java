@@ -7,6 +7,10 @@ import static org.junit.Assert.assertTrue;
 
 import com.BHPages.session.SavedGear;
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.Test;
 
 public class BHP_MaxHitTest
@@ -176,6 +180,31 @@ public class BHP_MaxHitTest
         //a hand edited entry that would break the list is not valid
         assertFalse(gson.fromJson("{\"weaponName\":\"Abyssal whip\",\"gear\":[1,2]}", SavedGear.class).valid());
         assertFalse(gson.fromJson("{}", SavedGear.class).valid());
+    }
+
+    @Test
+    public void savedWeapons()
+    {
+        Gson gson = new Gson();
+        int[] none = new int[3];
+        SavedGear whip = new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, none, none, none);
+        SavedGear claws = new SavedGear("Dragon claws", BHP_MaxHit.MELEE, true, none, none, none);
+        SavedGear maul = new SavedGear("Granite maul", BHP_MaxHit.MELEE, true, none, none, none);
+
+        //five fights, three different weapons, a limit of two: the last two different ones are kept, most recent first
+        List<SavedGear> saved = new ArrayList<>();
+        for (SavedGear fight : new SavedGear[]{whip, claws, whip, maul, whip})
+        {
+            saved = SavedGear.remember(saved, fight, 2);
+        }
+        assertEquals(Arrays.asList(whip, maul), saved);
+        assertEquals(Arrays.asList(claws), SavedGear.remember(saved, claws, 1));
+
+        //saved as a list per player, a file from before the limit has a single gear per player and still loads
+        assertEquals(saved, SavedGear.load(gson, gson.toJsonTree(saved)));
+        assertEquals(Arrays.asList(whip), SavedGear.load(gson, gson.toJsonTree(whip)));
+        //entries that would break the list are dropped
+        assertEquals(Arrays.asList(whip), SavedGear.load(gson, gson.fromJson("[{}, null, " + gson.toJson(whip) + "]", JsonElement.class)));
     }
 
     @Test
