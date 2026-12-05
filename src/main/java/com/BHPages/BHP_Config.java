@@ -4,6 +4,9 @@ import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 @ConfigGroup("BH Pages")
 public interface BHP_Config extends Config
 {
@@ -50,5 +53,25 @@ public interface BHP_Config extends Config
 	{
 		return false;
 	}
+
+	//managed from the dropdown in the notes panel, the granite maul is always listed so it isn't stored here
+	@ConfigItem(
+			keyName = "maxHitWeapons",
+			name = "Max hit weapons",
+			description = "Weapons listed in the max hit estimate.",
+			hidden = true
+	)
+	default Set<BHP_MaxHit.Weapon> maxHitWeapons()
+	{
+		return EnumSet.of(BHP_MaxHit.Weapon.VESTAS_LONGSWORD, BHP_MaxHit.Weapon.VOIDWAKER,
+				BHP_MaxHit.Weapon.ABYSSAL_DAGGER_BH, BHP_MaxHit.Weapon.DRAGON_MACE_BH);
+	}
+
+	@ConfigItem(
+			keyName = "maxHitWeapons",
+			name = "",
+			description = ""
+	)
+	void maxHitWeapons(Set<BHP_MaxHit.Weapon> weapons);
 
 }

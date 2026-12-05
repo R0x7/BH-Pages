@@ -1,6 +1,7 @@
 package com.BHPages.session;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import net.runelite.client.RuneLite;
 
@@ -22,6 +23,9 @@ public class SessionHandler
     private final File notesFile;
     private final Gson gson;
     private Map<String, String> playerNotes = new HashMap<>();
+    private static final String GEAR_FILE_NAME = "player_gear.json";
+    private final File gearFile;
+    private Map<String, SavedGear> playerGear = new HashMap<>();
 
     private static final Logger log = LoggerFactory.getLogger(SessionHandler.class);
 
@@ -38,6 +42,49 @@ public class SessionHandler
 
         this.notesFile = new File(pluginDir, FILE_NAME);
         loadNotes(); // Load on init
+
+        this.gearFile = new File(pluginDir, GEAR_FILE_NAME);
+        loadGear();
+    }
+
+    private void loadGear()
+    {
+        if (!gearFile.exists()) return;
+
+        try (Reader reader = new InputStreamReader(new FileInputStream(gearFile), StandardCharsets.UTF_8))
+        {
+            Type type = new TypeToken<Map<String, SavedGear>>() {}.getType();
+            Map<String, SavedGear> loaded = gson.fromJson(reader, type);
+            if (loaded != null)
+            {
+                loaded.values().removeIf(gear -> gear == null || !gear.valid());
+                playerGear = loaded;
+            }
+        }
+        catch (IOException | JsonParseException e)
+        {
+            log.error("failed to load BH-Pages gear data..", e);
+        }
+    }
+
+    //null when the player's gear was never inspected
+    public SavedGear getGearForPlayer(String playerName)
+    {
+        return playerGear.get(playerName);
+    }
+
+    public void updateGear(String playerName, SavedGear gear)
+    {
+        playerGear.put(sanitize(playerName), gear);
+
+        try (Writer writer = new OutputStreamWriter(new FileOutputStream(gearFile), StandardCharsets.UTF_8))
+        {
+            gson.toJson(playerGear, writer);
+        }
+        catch (IOException e)
+        {
+            log.error("failed to save BH-Pages gear data..", e);
+        }
     }
 
     public void loadNotes()
