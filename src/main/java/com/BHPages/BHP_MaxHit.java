@@ -22,7 +22,7 @@ class BHP_MaxHit
     @RequiredArgsConstructor
     enum Weapon
     {
-        //always listed, must stay first. Instant special, two of them fit in one special bar (50% each with the ornate handle)
+        //always listed, must stay first. Instant special, 60% energy: two fit in one special bar only with the ornate handle (50% each)
         GRANITE_MAUL("Granite maul", MELEE, ItemID.GRANITE_MAUL, 100, 2),
         VESTAS_LONGSWORD("Vesta's longsword", MELEE, ItemID.VESTAS_LONGSWORD_BH, 120, 1),
         VOIDWAKER("Voidwaker", MELEE, ItemID.VOIDWAKER, 150, 1),
@@ -77,6 +77,8 @@ class BHP_MaxHit
                 return maxHit + "/" + (maxHit + maxHit * 75 / 100);
             }
         },
+        //must stay before the regular one so named() matches it first
+        DRAGON_LONGSWORD_BH("Dragon longsword (bh)", MELEE, ItemID.BH_DRAGON_LONGSWORD_IMBUE, 125, 1),
         DRAGON_LONGSWORD("Dragon longsword", MELEE, ItemID.DRAGON_LONGSWORD, 125, 1),
         BARRELCHEST_ANCHOR_BH("Barrelchest anchor (bh)", MELEE, ItemID.BH_BRAIN_ANCHOR_IMBUE, 125, 1),
         DRAGON_WARHAMMER("Dragon warhammer", MELEE, ItemID.DRAGON_WARHAMMER, 150, 1),
@@ -282,8 +284,7 @@ class BHP_MaxHit
 
         //The chance the special attack hits, from the rolls of a normal attack (osrs wiki, Special attacks).
         //For the weapons that hit more than once it is the chance of each hit, the claws aside.
-        //shortcut: specials roll against the same defence as the normal attack, and the (bh) weapons are taken to be
-        //as accurate as the regular ones. Give them their own rules if the wiki says otherwise
+        //shortcut: specials roll against the same defence as the normal attack unless noted
         double specialChance(int attackRoll, int defenceRoll)
         {
             switch (this)
@@ -307,8 +308,10 @@ class BHP_MaxHit
                     return hitChance(attackRoll * 150 / 100, defenceRoll);
                 case MAGIC_SHORTBOW:
                     return hitChance(attackRoll * 143 / 100, defenceRoll);
+                case DRAGON_MACE_BH: //rolls against 60% of the crush defence
+                    return hitChance(attackRoll * 125 / 100, defenceRoll * 60 / 100);
                 case ABYSSAL_DAGGER_BH: //one roll decides both hits
-                case DRAGON_MACE_BH:
+                case DRAGON_LONGSWORD_BH:
                 case ELDER_MAUL:
                 case HEAVY_BALLISTA:
                     return hitChance(attackRoll * 125 / 100, defenceRoll);

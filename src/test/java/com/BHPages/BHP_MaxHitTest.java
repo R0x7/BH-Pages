@@ -266,6 +266,10 @@ public class BHP_MaxHitTest
         assertEquals(BHP_MaxHit.hitChance(100, 25), BHP_MaxHit.Weapon.VESTAS_LONGSWORD.specialChance(100, 100), 1e-9);
         assertEquals(BHP_MaxHit.hitChance(115, 100), BHP_MaxHit.Weapon.DRAGON_DAGGER.specialChance(100, 100), 1e-9);
         assertEquals(BHP_MaxHit.hitChance(160, 100), BHP_MaxHit.Weapon.SOULREAPER_AXE.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.hitChance(125, 60), BHP_MaxHit.Weapon.DRAGON_MACE_BH.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.hitChance(125, 100), BHP_MaxHit.Weapon.DRAGON_LONGSWORD_BH.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.Weapon.DRAGON_LONGSWORD_BH, BHP_MaxHit.Weapon.named("Dragon longsword (bh)"));
+        assertEquals(BHP_MaxHit.Weapon.DRAGON_LONGSWORD, BHP_MaxHit.Weapon.named("Dragon longsword"));
         //claws miss only when every roll does
         assertEquals(1 - Math.pow(1 - normal, 4), BHP_MaxHit.Weapon.DRAGON_CLAWS.specialChance(100, 100), 1e-9);
         assertEquals(1 - Math.pow(1 - normal, 3), BHP_MaxHit.Weapon.BURNING_CLAWS.specialChance(100, 100), 1e-9);
