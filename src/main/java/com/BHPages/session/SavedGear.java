@@ -45,6 +45,34 @@ public class SavedGear
         return result;
     }
 
+    //A player's saved gear with a weapon added by hand: it goes after their current gear, which stays first, at most max (2 or more)
+    public static List<SavedGear> add(List<SavedGear> saved, SavedGear added, int max)
+    {
+        List<SavedGear> result = new ArrayList<>(saved.subList(0, 1));
+        result.addAll(remember(saved.subList(1, saved.size()), added, max - 1));
+        return result;
+    }
+
+    //This gear with its weapon (and shield, for a two-handed one) swapped for another. weaponAttack is null when this gear has no attack bonuses.
+    public SavedGear swap(String name, int style, boolean twoHanded, int[] newWeapon, int[] weaponAttack)
+    {
+        int[] newGear = new int[3];
+        for (int i = 0; i < 3; i++)
+        {
+            newGear[i] = gear[i] - weapon[i] - (twoHanded ? shield[i] : 0) + newWeapon[i];
+        }
+        int[][] newAttack = null;
+        if (attack != null && weaponAttack != null)
+        {
+            newAttack = new int[][]{new int[5], weaponAttack, twoHanded ? new int[5] : attack[2]};
+            for (int i = 0; i < 5; i++)
+            {
+                newAttack[0][i] = attack[0][i] - attack[1][i] - (twoHanded ? attack[2][i] : 0) + weaponAttack[i];
+            }
+        }
+        return new SavedGear(name, style, twoHanded, newGear, newWeapon, twoHanded ? new int[3] : shield, newAttack);
+    }
+
     //A player's entry of the gear file. It was a single gear before more than one weapon was saved, those files still load.
     public static List<SavedGear> load(Gson gson, JsonElement entry)
     {

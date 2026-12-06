@@ -221,6 +221,20 @@ public class BHP_MaxHitTest
         }
         assertEquals(Arrays.asList(whip, maul), saved);
         assertEquals(Arrays.asList(claws), SavedGear.remember(saved, claws, 1));
+        //a weapon added by hand goes after the current gear, which stays first
+        assertEquals(Arrays.asList(whip, claws), SavedGear.add(saved, claws, 2));
+        assertEquals(Arrays.asList(whip, claws, maul), SavedGear.add(saved, claws, 3));
+        assertEquals(Arrays.asList(whip, maul), SavedGear.add(Arrays.asList(whip, maul), maul, 3));
+
+        //swapping in a two-handed weapon drops the old weapon and the shield from the totals
+        SavedGear worn = new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, new int[]{100, 10, 5}, new int[]{82, 0, 0}, new int[]{3, 1, 0},
+                new int[][]{{150, 150, 150, 20, 10}, {0, 82, 0, 0, 0}, {5, 5, 5, 1, 1}});
+        SavedGear swapped = worn.swap("Granite maul", BHP_MaxHit.MELEE, true, new int[]{79, 0, 0}, new int[]{0, 0, 81, 0, 0});
+        assertTrue(swapped.valid());
+        assertEquals(Arrays.toString(new int[]{94, 9, 5}), Arrays.toString(swapped.getGear()));
+        assertEquals(Arrays.toString(new int[]{0, 0, 0}), Arrays.toString(swapped.getShield()));
+        assertEquals(Arrays.toString(new int[]{145, 63, 226, 19, 9}), Arrays.toString(swapped.getAttack()[0]));
+        assertNull(new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, none, none, none, null).swap("Granite maul", 0, true, none, null).getAttack());
 
         //saved as a list per player, a file from before the limit has a single gear per player and still loads
         assertEquals(saved, SavedGear.load(gson, gson.toJsonTree(saved)));

@@ -789,6 +789,7 @@ public class BHP_NotesPanel extends JPanel
                     .append("Ruby bolts only add damage when 20% of your hitpoints beats the max hit, 121 hitpoints assumed.<br>")
                     .append("The last weapons you inspected on this opponent stay listed and are saved with their last<br>")
                     .append("gear for the next time you look them up, how many is set in the plugin config.<br>")
+                    .append("The x takes a weapon off the list, the + saves a listed weapon for this opponent.<br>")
                     .append("A weapon the plugin has no rules for gets its own stats<br>")
                     .append("and no special attack.<br>")
                     .append("The soulreaper axe assumes 5 stacks. Set effects and burns are not included.<br>")
@@ -1076,11 +1077,16 @@ public class BHP_NotesPanel extends JPanel
     {
         int style = weapon.style;
         ItemEquipmentStats stats = weaponStats.get(weapon);
-        //only the weapons the user listed can be removed, not the opponent's own
-        BHP_MaxHit.Weapon removable = listedWeapons().contains(weapon) ? weapon : null;
+        boolean current = name.equals(oppGear.getWeaponName());
+        String savedName = current ? name : oppWeapons.stream().filter(n -> BHP_MaxHit.Weapon.named(n) == weapon).findFirst().orElse(null);
+        //the x takes a saved weapon off this opponent's list, or else a listed one off yours
+        Runnable remove = current && !lastSeen ? null
+                : savedName != null ? () -> removeSaved(savedName)
+                : () -> setListed(weapon, false);
+        Runnable add = savedName == null && stats != null && maxSavedWeapons() > 1 ? () -> addSaved(weapon, stats) : null;
         if (stats == null || oppLevel[style] < 1)
         {
-            addMaxHitRow(name, "?", "", removable); //item stats not loaded yet, or level not on the hiscores
+            addMaxHitRow(name, "?", "", remove, add); //item stats not loaded yet, or level not on the hiscores
             return;
         }
 
@@ -1094,7 +1100,31 @@ public class BHP_NotesPanel extends JPanel
         int[] attack = attackBonuses(stats);
         String special = weapon.special(boosted, bonus, prayer, arrow, bolt, spell);
         addMaxHitRow(name, weapon.hit(boosted, bonus, prayer, arrow, bolt, spell) + chance(style, attack, stats.isTwoHanded(), null),
-                special.isEmpty() ? "" : special + chance(style, attack, stats.isTwoHanded(), weapon), removable);
+                special.isEmpty() ? "" : special + chance(style, attack, stats.isTwoHanded(), weapon), remove, add);
+    }
+
+    //Saves a listed weapon for this opponent, as a swap into their current gear
+    private void addSaved(BHP_MaxHit.Weapon weapon, ItemEquipmentStats stats)
+    {
+        SavedGear added = oppGear.swap(weapon.displayName, weapon.style, stats.isTwoHanded(), bonuses(stats),
+                oppGear.getAttack() == null ? null : attackBonuses(stats));
+        showGear(sessionHandler.addGear(lookedUp, added, maxSavedWeapons()), lastSeen);
+    }
+
+    private void removeSaved(String weaponName)
+    {
+        List<SavedGear> left = sessionHandler.removeGear(lookedUp, weaponName, maxSavedWeapons());
+        if (left.isEmpty())
+        {
+            oppGear = null;
+            oppWeapons.clear();
+            maxHitResults.setToolTipText(null);
+            updateMaxHit();
+        }
+        else
+        {
+            showGear(left, lastSeen);
+        }
     }
 
     //A weapon BHP_MaxHit.Weapon doesn't have: worked out from its own item stats, with no special attack
@@ -1102,12 +1132,13 @@ public class BHP_NotesPanel extends JPanel
     {
         SavedGear seen = seenWeapons.get(name);
         int style = seen.getWeaponStyle();
+        Runnable remove = name.equals(oppGear.getWeaponName()) && !lastSeen ? null : () -> removeSaved(name);
         //a thrown weapon (knives, darts, throwing axes) is its own ammo: one-handed with a ranged strength of its own
         //shortcut: the ammo of any other unlisted ranged weapon is unknown so it gets no number, add it to BHP_MaxHit.Weapon to do better
         boolean thrown = !seen.isTwoHanded() && seen.getWeapon()[BHP_MaxHit.RANGED] > 0;
         if (style == BHP_MaxHit.RANGED && !thrown || oppLevel[style] < 1)
         {
-            addMaxHitRow(name, "?", "");
+            addMaxHitRow(name, "?", "", remove, null);
             return;
         }
 
@@ -1116,36 +1147,33 @@ public class BHP_NotesPanel extends JPanel
                 ? spellBox.getItemAt(spellBox.getSelectedIndex()).maxHit(bonus + prayerPercent(style) * 10)
                 : BHP_MaxHit.maxHit(boosted(style), bonus, prayerPercent(style));
         int[] attack = seen.getAttack() == null ? null : seen.getAttack()[1];
-        addMaxHitRow(name, hit + chance(style, attack, seen.isTwoHanded(), null), "");
+        addMaxHitRow(name, hit + chance(style, attack, seen.isTwoHanded(), null), "", remove, null);
     }
 
     private void addMaxHitRow(String name, String hit, String special)
     {
-        addMaxHitRow(name, hit, special, null);
+        addMaxHitRow(name, hit, special, null, null);
     }
 
-    //removable: the listed weapon this row's x takes off the list, null for a row without one
-    private void addMaxHitRow(String name, String hit, String special, BHP_MaxHit.Weapon removable)
+    //remove: what this row's x does, add: what its + does (save the weapon for this opponent), null for no button
+    private void addMaxHitRow(String name, String hit, String special, Runnable remove, Runnable add)
     {
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = maxHitResults.getComponentCount() / 4;
         c.insets = new Insets(2, 4, 2, 0);
 
-        if (removable == null)
+        //one cell for both buttons keeps every row at four components
+        JPanel buttons = new JPanel(new GridLayout(1, 0));
+        buttons.setOpaque(false);
+        if (remove != null)
         {
-            maxHitResults.add(new JLabel(), c); //keeps every row at four components
+            buttons.add(rowButton("x", "Remove " + name + " from the list", ColorScheme.PROGRESS_ERROR_COLOR, remove));
         }
-        else
+        if (add != null)
         {
-            JButton removeButton = new JButton("x");
-            removeButton.setToolTipText("Remove " + removable.displayName + " from your listed weapons");
-            removeButton.setForeground(ColorScheme.PROGRESS_ERROR_COLOR);
-            removeButton.setMargin(new Insets(0, 0, 0, 0));
-            removeButton.setBorderPainted(false);
-            removeButton.setContentAreaFilled(false);
-            removeButton.addActionListener(evt -> setListed(removable, false));
-            maxHitResults.add(removeButton, c);
+            buttons.add(rowButton("+", "Save " + name + " to this opponent's weapons", ColorScheme.PROGRESS_COMPLETE_COLOR, add));
         }
+        maxHitResults.add(buttons, c);
 
         c.insets = new Insets(2, 4, 2, 4);
         c.fill = GridBagConstraints.HORIZONTAL;
@@ -1161,6 +1189,18 @@ public class BHP_NotesPanel extends JPanel
         c.weightx = 0;
         maxHitResults.add(new JLabel(hit, JLabel.RIGHT), c);
         maxHitResults.add(new JLabel(special, JLabel.RIGHT), c);
+    }
+
+    private static JButton rowButton(String text, String tooltip, Color color, Runnable action)
+    {
+        JButton button = new JButton(text);
+        button.setToolTipText(tooltip);
+        button.setForeground(color);
+        button.setMargin(new Insets(0, 0, 0, 0));
+        button.setBorderPainted(false);
+        button.setContentAreaFilled(false);
+        button.addActionListener(evt -> action.run());
+        return button;
     }
 
     private JPanel makeHiscorePanel(HiscoreSkill skill)
