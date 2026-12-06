@@ -113,17 +113,6 @@ public interface BHP_Config extends Config
 
 	@ConfigItem(
 			position = 10,
-			keyName = "hitChance",
-			name = "Show hit chance",
-			description = "Show your opponent's chance to hit you next to each max hit, worked out from their gear and your current gear, prayers and levels."
-	)
-	default boolean hitChance()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-			position = 11,
 			keyName = "maxHitTooltip",
 			name = "Show max hit tooltip",
 			description = "Show the gear and notes tooltip when hovering the max hit estimate."
