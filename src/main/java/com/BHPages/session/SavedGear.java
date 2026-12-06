@@ -19,12 +19,15 @@ public class SavedGear
     int[] gear;
     int[] weapon;
     int[] shield;
+    //stab, slash, crush, ranged and magic attack of all the gear, the weapon and the shield. null in files saved before the hit chance.
+    int[][] attack;
 
     //the file can be edited by hand, an entry that would break the max hit list is dropped when loading
     public boolean valid()
     {
         return weaponName != null && weaponStyle >= 0 && weaponStyle < 3
-                && gear != null && gear.length == 3 && weapon != null && weapon.length == 3 && shield != null && shield.length == 3;
+                && gear != null && gear.length == 3 && weapon != null && weapon.length == 3 && shield != null && shield.length == 3
+                && (attack == null || attack.length == 3 && Arrays.stream(attack).allMatch(bonuses -> bonuses != null && bonuses.length == 5));
     }
 
     //A player's saved gear with a newly inspected one added: most recent first, one per weapon, at most max
