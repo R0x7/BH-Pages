@@ -557,7 +557,7 @@ public class BHP_NotesPanel extends JPanel
         if (!saved.isEmpty())
         {
             showGear(saved, true);
-            maxHitResults.setToolTipText("<html>Their gear from the last time you inspected them.<br>Press Inspect gear when they are in range to read what they wear now.</html>");
+            maxHitResults.setToolTipText(BHPconfig.maxHitTooltip() ? "Gear from your last inspect" : null);
         }
         else
         {
@@ -778,30 +778,15 @@ public class BHP_NotesPanel extends JPanel
                 }
                 details.append(String.format("%s (%+d / %+d / %s%%)<br>", itemName, item[BHP_MaxHit.MELEE], item[BHP_MaxHit.RANGED], item[BHP_MaxHit.MAGIC] / 10f));
             }
-            details.append("<br>Hit is a normal attack, Spec is the special attack: one hit/all hits when it<br>")
-                    .append("lands more than once, +N is extra damage (bolt effect, blood sacrifice, bleed).<br>")
-                    .append("Listed weapons replace their current one, two-handed ones also drop the shield.<br>")
-                    .append("Assumes a super combat, ranging potion or saturated heart, and the highest hitting style.<br>")
-                    .append("Arrows, bolts and the spell are the ones picked above. The magic shortbow fires<br>")
-                    .append("amethyst arrows at best, crossbows other than the rune crossbow fire the dragon<br>")
-                    .append("bolt version and the ballista dragon javelins. Magic weapons cast the picked spell.<br>")
-                    .append("The hunters' crossbows fire their own best bolts: moonlight antler or long kebbit bolts.<br>")
-                    .append("Ruby bolts only add damage when 20% of your hitpoints beats the max hit, 121 hitpoints assumed.<br>")
-                    .append("The last weapons you inspected on this opponent stay listed and are saved with their last<br>")
-                    .append("gear for the next time you look them up, how many is set in the plugin config.<br>")
-                    .append("The x takes a weapon off the list, the + saves a listed weapon for this opponent.<br>")
-                    .append("A weapon the plugin has no rules for gets its own stats<br>")
-                    .append("and no special attack.<br>")
-                    .append("The soulreaper axe assumes 5 stacks. Set effects and burns are not included.<br>")
-                    .append("<br>The % is their chance to hit you, with the gear, prayers and levels you have right now.<br>")
-                    .append("It assumes their accurate style and the prayer picked above. For a weapon that hits<br>")
-                    .append("more than once it is the chance of each hit, for claws the chance that any of them lands.<br>")
-                    .append("Gear you inspected before the % was added needs to be inspected again.</html>");
+            details.append("<br>Hit: normal attack. Spec: special attack. +N: extra damage.<br>")
+                    .append("Assumes potions and the best style.<br>")
+                    .append("%: their chance to hit you, with your current gear and prayers.<br>")
+                    .append("x removes a weapon, + saves it for this opponent.</html>");
 
             final SavedGear inspected = new SavedGear(wielded, weaponStyle, twoHanded, gear, weapon, shield, attack);
             SwingUtilities.invokeLater(() ->
             {
-                maxHitResults.setToolTipText(details.toString());
+                maxHitResults.setToolTipText(BHPconfig.maxHitTooltip() ? details.toString() : null);
                 showGear(sessionHandler.updateGear(playerName, inspected, maxSavedWeapons()), false);
             });
         });

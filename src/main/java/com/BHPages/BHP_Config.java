@@ -122,6 +122,17 @@ public interface BHP_Config extends Config
 		return true;
 	}
 
+	@ConfigItem(
+			position = 11,
+			keyName = "maxHitTooltip",
+			name = "Show max hit tooltip",
+			description = "Show the gear and notes tooltip when hovering the max hit estimate."
+	)
+	default boolean maxHitTooltip()
+	{
+		return true;
+	}
+
 	//managed from the dropdown in the notes panel
 	@ConfigItem(
 			keyName = "maxHitWeapons",
