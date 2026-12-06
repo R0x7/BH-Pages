@@ -12,6 +12,7 @@ import com.google.gson.JsonElement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.junit.Test;
 
 public class BHP_MaxHitTest
@@ -128,6 +129,13 @@ public class BHP_MaxHitTest
         assertEquals(12, BHP_MaxHit.Bolt.OPAL.effect(45, 112, true));
         assertEquals(9, BHP_MaxHit.Bolt.ONYX.effect(45, 112, false));
         assertEquals(11, BHP_MaxHit.Bolt.DIAMOND.effect(45, 112, true));
+
+        //the hunters' crossbows fire their own bolts whatever is picked, with no bolt effect.
+        //moonlight antler bolts (+60): floor(0.5 + 148 * (7 + 60 + 64) / 640) = 30
+        assertEquals("30", hit(BHP_MaxHit.Weapon.HUNTERS_SUNLIGHT_CROSSBOW, 112, 7, 23));
+        assertEquals("", special(BHP_MaxHit.Weapon.HUNTERS_SUNLIGHT_CROSSBOW, 112, 7, 23));
+        //long kebbit bolts (+38): floor(0.5 + 148 * (7 + 38 + 64) / 640) = 25
+        assertEquals("25", hit(BHP_MaxHit.Weapon.HUNTERS_CROSSBOW, 112, 7, 23));
     }
 
     @Test
@@ -179,10 +187,14 @@ public class BHP_MaxHitTest
     {
         //saved per player as json, like the notes
         Gson gson = new Gson();
-        SavedGear gear = new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, new int[]{125, 0, 0}, new int[]{82, 0, 0}, new int[]{6, 0, 0});
+        SavedGear gear = new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, new int[]{125, 0, 0}, new int[]{82, 0, 0}, new int[]{6, 0, 0},
+                new int[][]{{0, 102, 0, 0, 0}, {0, 82, 0, 0, 0}, {0, 0, 0, 0, 0}});
         SavedGear loaded = gson.fromJson(gson.toJson(gear), SavedGear.class);
         assertEquals(gear, loaded);
         assertTrue(loaded.valid());
+        //gear saved before the hit chance has no attack bonuses and still loads, the wrong number of them doesn't
+        assertTrue(gson.fromJson("{\"weaponName\":\"Abyssal whip\",\"gear\":[1,2,3],\"weapon\":[1,2,3],\"shield\":[1,2,3]}", SavedGear.class).valid());
+        assertFalse(gson.fromJson("{\"weaponName\":\"Abyssal whip\",\"gear\":[1,2,3],\"weapon\":[1,2,3],\"shield\":[1,2,3],\"attack\":[[1,2]]}", SavedGear.class).valid());
 
         //a hand edited entry that would break the list is not valid
         assertFalse(gson.fromJson("{\"weaponName\":\"Abyssal whip\",\"gear\":[1,2]}", SavedGear.class).valid());
@@ -197,9 +209,9 @@ public class BHP_MaxHitTest
     {
         Gson gson = new Gson();
         int[] none = new int[3];
-        SavedGear whip = new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, none, none, none);
-        SavedGear claws = new SavedGear("Dragon claws", BHP_MaxHit.MELEE, true, none, none, none);
-        SavedGear maul = new SavedGear("Granite maul", BHP_MaxHit.MELEE, true, none, none, none);
+        SavedGear whip = new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, none, none, none, null);
+        SavedGear claws = new SavedGear("Dragon claws", BHP_MaxHit.MELEE, true, none, none, none, null);
+        SavedGear maul = new SavedGear("Granite maul", BHP_MaxHit.MELEE, true, none, none, none, null);
 
         //five fights, three different weapons, a limit of two: the last two different ones are kept, most recent first
         List<SavedGear> saved = new ArrayList<>();
@@ -209,12 +221,78 @@ public class BHP_MaxHitTest
         }
         assertEquals(Arrays.asList(whip, maul), saved);
         assertEquals(Arrays.asList(claws), SavedGear.remember(saved, claws, 1));
+        //a weapon added by hand goes after the current gear, which stays first
+        assertEquals(Arrays.asList(whip, claws), SavedGear.add(saved, claws, 2));
+        assertEquals(Arrays.asList(whip, claws, maul), SavedGear.add(saved, claws, 3));
+        assertEquals(Arrays.asList(whip, maul), SavedGear.add(Arrays.asList(whip, maul), maul, 3));
+
+        //swapping in a two-handed weapon drops the old weapon and the shield from the totals
+        SavedGear worn = new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, new int[]{100, 10, 5}, new int[]{82, 0, 0}, new int[]{3, 1, 0},
+                new int[][]{{150, 150, 150, 20, 10}, {0, 82, 0, 0, 0}, {5, 5, 5, 1, 1}});
+        SavedGear swapped = worn.swap("Granite maul", BHP_MaxHit.MELEE, true, new int[]{79, 0, 0}, new int[]{0, 0, 81, 0, 0});
+        assertTrue(swapped.valid());
+        assertEquals(Arrays.toString(new int[]{94, 9, 5}), Arrays.toString(swapped.getGear()));
+        assertEquals(Arrays.toString(new int[]{0, 0, 0}), Arrays.toString(swapped.getShield()));
+        assertEquals(Arrays.toString(new int[]{145, 63, 226, 19, 9}), Arrays.toString(swapped.getAttack()[0]));
+        assertNull(new SavedGear("Abyssal whip", BHP_MaxHit.MELEE, false, none, none, none, null).swap("Granite maul", 0, true, none, null).getAttack());
 
         //saved as a list per player, a file from before the limit has a single gear per player and still loads
         assertEquals(saved, SavedGear.load(gson, gson.toJsonTree(saved)));
         assertEquals(Arrays.asList(whip), SavedGear.load(gson, gson.toJsonTree(whip)));
         //entries that would break the list are dropped
         assertEquals(Arrays.asList(whip), SavedGear.load(gson, gson.fromJson("[{}, null, " + gson.toJson(whip) + "]", JsonElement.class)));
+    }
+
+    @Test
+    public void hitChance()
+    {
+        //osrs wiki "Damage per second/Melee": attack / (2 * (defence + 1)), or 1 - (defence + 2) / (2 * (attack + 1)) for the higher attack roll
+        assertEquals(100 / 202.0, BHP_MaxHit.hitChance(100, 100), 1e-9);
+        assertEquals(1 - 102 / 402.0, BHP_MaxHit.hitChance(200, 100), 1e-9);
+        assertEquals(0, BHP_MaxHit.hitChance(0, 100), 1e-9);
+
+        //99 attack with a super combat and piety (+20%): floor(118 * 1.2) + 3 + 8 = 152, times 136 + 64
+        assertEquals(30400, BHP_MaxHit.attackRoll(BHP_MaxHit.MELEE, 118, BHP_MaxHit.OffensivePrayer.PIETY.attackPercent, 136));
+        //spells have no style and a constant of 9: floor(99 * 1.25) + 9 = 132, times 100 + 64
+        assertEquals(21648, BHP_MaxHit.attackRoll(BHP_MaxHit.MAGIC, 99, BHP_MaxHit.OffensivePrayer.AUGURY.attackPercent, 100));
+        assertEquals(0, BHP_MaxHit.attackRoll(BHP_MaxHit.MELEE, 99, 0, -100)); //a bonus under -64 never hits
+
+        //99 defence with piety (+25%) is 123, + 8 = 131. Magic defence is floor(99 * 0.7) + floor(123 * 0.3) + 8 = 113
+        assertEquals(Arrays.asList(131 * 64, 131 * 164, 131 * 64, 131 * 64, 113 * 114),
+                Arrays.stream(BHP_MaxHit.defenceRolls(99, 99, 25, 0, new int[]{0, 100, 0, 0, 50})).boxed().collect(Collectors.toList()));
+        //augury also raises the magic part by 25%: floor(floor(99 * 1.25) * 0.7) + 36 + 8 = 130
+        assertEquals(130 * 64, BHP_MaxHit.defenceRolls(99, 99, 25, 25, new int[5])[BHP_MaxHit.MAGIC_ATTACK]);
+
+        //a whip attacks with slash, a granite maul with crush, bows and staves with their own style
+        assertEquals(1, BHP_MaxHit.attackType(BHP_MaxHit.MELEE, new int[]{0, 82, 0, 0, 0}));
+        assertEquals(2, BHP_MaxHit.attackType(BHP_MaxHit.MELEE, new int[]{0, 0, 81, 0, 0}));
+        assertEquals(BHP_MaxHit.RANGED_ATTACK, BHP_MaxHit.attackType(BHP_MaxHit.RANGED, new int[5]));
+        assertEquals(BHP_MaxHit.MAGIC_ATTACK, BHP_MaxHit.attackType(BHP_MaxHit.MAGIC, new int[5]));
+    }
+
+    @Test
+    public void specialChance()
+    {
+        double normal = BHP_MaxHit.hitChance(100, 100);
+        assertEquals(normal, BHP_MaxHit.Weapon.GRANITE_MAUL.specialChance(100, 100), 1e-9); //no accuracy change
+        assertEquals(1, BHP_MaxHit.Weapon.VOIDWAKER.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.hitChance(200, 100), BHP_MaxHit.Weapon.ARMADYL_GODSWORD.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.hitChance(100, 25), BHP_MaxHit.Weapon.VESTAS_LONGSWORD.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.hitChance(115, 100), BHP_MaxHit.Weapon.DRAGON_DAGGER.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.hitChance(160, 100), BHP_MaxHit.Weapon.SOULREAPER_AXE.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.hitChance(125, 60), BHP_MaxHit.Weapon.DRAGON_MACE_BH.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.hitChance(125, 100), BHP_MaxHit.Weapon.DRAGON_LONGSWORD_BH.specialChance(100, 100), 1e-9);
+        assertEquals(BHP_MaxHit.Weapon.DRAGON_LONGSWORD_BH, BHP_MaxHit.Weapon.named("Dragon longsword (bh)"));
+        assertEquals(BHP_MaxHit.Weapon.DRAGON_LONGSWORD, BHP_MaxHit.Weapon.named("Dragon longsword"));
+        //claws miss only when every roll does
+        assertEquals(1 - Math.pow(1 - normal, 4), BHP_MaxHit.Weapon.DRAGON_CLAWS.specialChance(100, 100), 1e-9);
+        assertEquals(1 - Math.pow(1 - normal, 3), BHP_MaxHit.Weapon.BURNING_CLAWS.specialChance(100, 100), 1e-9);
+
+        //rings: stab, slash, crush, ranged and magic attack
+        assertEquals(20, BHP_MaxHit.Ring.BELLATOR.attack[1]);
+        assertEquals(10, BHP_MaxHit.Ring.VENATOR.attack[BHP_MaxHit.RANGED_ATTACK]);
+        assertEquals(15, BHP_MaxHit.Ring.MAGUS.attack[BHP_MaxHit.MAGIC_ATTACK]);
+        assertEquals(0, BHP_MaxHit.Ring.ULTOR.attack[1]);
     }
 
     @Test
@@ -237,5 +315,7 @@ public class BHP_MaxHitTest
         assertNull(BHP_MaxHit.Weapon.named("Rune scimitar"));
         assertEquals(BHP_MaxHit.Weapon.TOXIC_STAFF_OF_THE_DEAD, BHP_MaxHit.Weapon.named("Toxic staff of the dead"));
         assertEquals(BHP_MaxHit.Weapon.DRAGON_CROSSBOW, BHP_MaxHit.Weapon.named("Dragon crossbow (cr)"));
+        assertEquals(BHP_MaxHit.Weapon.HUNTERS_SUNLIGHT_CROSSBOW, BHP_MaxHit.Weapon.named("Hunters' sunlight crossbow"));
+        assertEquals(BHP_MaxHit.Weapon.HUNTERS_CROSSBOW, BHP_MaxHit.Weapon.named("Hunters' crossbow"));
     }
 }

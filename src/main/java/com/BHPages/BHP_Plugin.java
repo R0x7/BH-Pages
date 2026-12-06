@@ -14,6 +14,7 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
 import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.MenuOptionClicked;
@@ -252,6 +253,15 @@ public class BHP_Plugin extends Plugin {
 			{
 				lookupPlayerName(match.group(1), date_t);
 			}
+		}
+	}
+
+	@Subscribe
+	public void onGameTick(GameTick tick)
+	{
+		if (config.maxHitPanel() && config.hitChance())
+		{
+			BHPNotesPanel.readDefence();
 		}
 	}
 

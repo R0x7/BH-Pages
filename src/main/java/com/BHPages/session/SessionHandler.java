@@ -90,7 +90,27 @@ public class SessionHandler
     public List<SavedGear> updateGear(String playerName, SavedGear gear, int max)
     {
         playerName = gearKey(playerName);
-        List<SavedGear> updated = SavedGear.remember(playerGear.getOrDefault(playerName, Collections.emptyList()), gear, max);
+        return saveGear(playerName, SavedGear.remember(playerGear.getOrDefault(playerName, Collections.emptyList()), gear, max), max);
+    }
+
+    //A weapon added by hand to the player's saved gear, their current gear stays first. Returns what is now saved for the player.
+    public List<SavedGear> addGear(String playerName, SavedGear gear, int max)
+    {
+        playerName = gearKey(playerName);
+        return saveGear(playerName, SavedGear.add(playerGear.get(playerName), gear, max), max);
+    }
+
+    //Takes a weapon off the player's saved gear. Returns what is now saved for the player, maybe nothing.
+    public List<SavedGear> removeGear(String playerName, String weaponName, int max)
+    {
+        playerName = gearKey(playerName);
+        List<SavedGear> updated = new ArrayList<>(playerGear.getOrDefault(playerName, Collections.emptyList()));
+        updated.removeIf(gear -> gear.getWeaponName().equals(weaponName));
+        return saveGear(playerName, updated, max);
+    }
+
+    private List<SavedGear> saveGear(String playerName, List<SavedGear> updated, int max)
+    {
         playerGear.put(playerName, updated);
         //a lowered limit also shrinks what was saved for everyone else
         playerGear.replaceAll((name, saved) -> saved.size() > max ? new ArrayList<>(saved.subList(0, max)) : saved);

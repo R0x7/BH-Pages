@@ -78,7 +78,62 @@ public interface BHP_Config extends Config
 		return 3;
 	}
 
-	//managed from the dropdown in the notes panel, the granite maul is always listed so it isn't stored here
+	@ConfigItem(
+			position = 7,
+			keyName = "showMelee",
+			name = "Show melee options",
+			description = "Show the melee prayer picker in the max hit estimate. Turn off if your opponents do not use melee."
+	)
+	default boolean showMelee()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+			position = 8,
+			keyName = "showRanged",
+			name = "Show ranged options",
+			description = "Show the ranged prayer, arrow and bolt pickers in the max hit estimate. Turn off if your opponents do not use ranged."
+	)
+	default boolean showRanged()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+			position = 9,
+			keyName = "showMagic",
+			name = "Show magic options",
+			description = "Show the magic prayer and spell pickers in the max hit estimate. Turn off if your opponents do not use magic."
+	)
+	default boolean showMagic()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+			position = 10,
+			keyName = "hitChance",
+			name = "Show hit chance",
+			description = "Show your opponent's chance to hit you next to each max hit, worked out from their gear and your current gear, prayers and levels."
+	)
+	default boolean hitChance()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+			position = 11,
+			keyName = "maxHitTooltip",
+			name = "Show max hit tooltip",
+			description = "Show the gear and notes tooltip when hovering the max hit estimate."
+	)
+	default boolean maxHitTooltip()
+	{
+		return true;
+	}
+
+	//managed from the dropdown in the notes panel
 	@ConfigItem(
 			keyName = "maxHitWeapons",
 			name = "Max hit weapons",
@@ -87,8 +142,7 @@ public interface BHP_Config extends Config
 	)
 	default Set<BHP_MaxHit.Weapon> maxHitWeapons()
 	{
-		return EnumSet.of(BHP_MaxHit.Weapon.VESTAS_LONGSWORD, BHP_MaxHit.Weapon.VOIDWAKER,
-				BHP_MaxHit.Weapon.ABYSSAL_DAGGER_BH, BHP_MaxHit.Weapon.DRAGON_MACE_BH);
+		return EnumSet.noneOf(BHP_MaxHit.Weapon.class);
 	}
 
 	@ConfigItem(
