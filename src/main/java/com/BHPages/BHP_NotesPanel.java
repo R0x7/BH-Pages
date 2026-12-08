@@ -19,6 +19,7 @@ import net.runelite.api.PlayerComposition;
 import net.runelite.api.WorldView;
 import net.runelite.api.kit.KitType;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemEquipmentStats;
 import net.runelite.client.game.ItemStats;
@@ -65,6 +66,7 @@ public class BHP_NotesPanel extends JPanel
     private final Client client;
     private final ClientThread clientThread;
     private final ItemManager itemManager;
+    private final ConfigManager configManager;
 
     //panel assets
     private final JPanel BHP_NotesPanel = new JPanel(new GridBagLayout());
@@ -170,11 +172,13 @@ public class BHP_NotesPanel extends JPanel
                    SessionHandler sessionHandler,
                    SpriteManager spriteManager,
                    ClientThread clientThread,
-                   ItemManager itemManager )
+                   ItemManager itemManager,
+                   ConfigManager configManager )
     {
         this.client = client;
         this.clientThread = clientThread;
         this.itemManager = itemManager;
+        this.configManager = configManager;
         this.BHPplugin = plugin;
         this.BHPconfig = config;
         this.nameAutocompleter = nameAutocompleter;
@@ -397,30 +401,30 @@ public class BHP_NotesPanel extends JPanel
         JButton inspectButton = new JButton("Inspect gear");
         inspectButton.setToolTipText("Reads your opponent's worn gear, they must be in range.");
         inspectButton.addActionListener(evt -> inspectGear());
-        ringBox.addActionListener(evt -> updateMaxHit());
+        keepPicked(ringBox, "ringBox");
         prayerBox.setSelectedItem(BHP_MaxHit.OffensivePrayer.PIETY);
-        prayerBox.addActionListener(evt -> updateMaxHit());
+        keepPicked(prayerBox, "prayerBox");
 
         maxHitPanel.add(inspectButton);
         maxHitPanel.add(ringBox);
         maxHitPanel.add(prayerBox);
         rangedPrayerBox.setSelectedItem(BHP_MaxHit.OffensivePrayer.RIGOUR);
-        rangedPrayerBox.addActionListener(evt -> updateMaxHit());
+        keepPicked(rangedPrayerBox, "rangedPrayerBox");
         maxHitPanel.add(rangedPrayerBox);
         magicPrayerBox.setSelectedItem(BHP_MaxHit.OffensivePrayer.AUGURY);
-        magicPrayerBox.addActionListener(evt -> updateMaxHit());
+        keepPicked(magicPrayerBox, "magicPrayerBox");
         maxHitPanel.add(magicPrayerBox);
         //ammo and spells can't be seen either. Worst case by default.
         arrowBox.setSelectedItem(BHP_MaxHit.Arrow.DRAGON);
         arrowBox.setToolTipText("Arrows for the bows in the max hit list. The magic shortbow fires amethyst arrows at best.");
-        arrowBox.addActionListener(evt -> updateMaxHit());
+        keepPicked(arrowBox, "arrowBox");
         maxHitPanel.add(arrowBox);
         boltBox.setSelectedItem(BHP_MaxHit.Bolt.DRAGONSTONE);
         boltBox.setToolTipText("Bolts for the crossbows in the max hit list. All but the rune crossbow are assumed to fire the dragon bolt version. The hunters' crossbows fire their own bolts.");
-        boltBox.addActionListener(evt -> updateMaxHit());
+        keepPicked(boltBox, "boltBox");
         maxHitPanel.add(boltBox);
         spellBox.setToolTipText("Spell for the magic weapons in the max hit list, with its base max hit.");
-        spellBox.addActionListener(evt -> updateMaxHit());
+        keepPicked(spellBox, "spellBox");
         maxHitPanel.add(spellBox);
 
         weaponBox.setToolTipText("Add weapons to the max hit list. Remove them with the x next to their name.");
@@ -1055,6 +1059,21 @@ public class BHP_NotesPanel extends JPanel
         c.weightx = 0;
         maxHitResults.add(new JLabel(hit, JLabel.RIGHT), c);
         maxHitResults.add(new JLabel(special, JLabel.RIGHT), c);
+    }
+
+    //restores the picker's last choice and saves every change, so it survives a relaunch
+    private <T extends Enum<T>> void keepPicked(JComboBox<T> box, String key)
+    {
+        T saved = configManager.getConfiguration("BH Pages", key, box.getItemAt(0).getDeclaringClass());
+        if (saved != null)
+        {
+            box.setSelectedItem(saved);
+        }
+        box.addActionListener(evt ->
+        {
+            configManager.setConfiguration("BH Pages", key, box.getItemAt(box.getSelectedIndex()));
+            updateMaxHit();
+        });
     }
 
     private static JButton rowButton(String text, String tooltip, Color color, Runnable action)
