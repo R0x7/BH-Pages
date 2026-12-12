@@ -59,6 +59,7 @@ public class BHP_changelogPanel extends JPanel
                         "<li><font color='orange'>Fixed:</font> Being assigned a target doesn't trigger auto-open due to in-game message format change.</li>" +
                         "<li><font color='green'>Added:</font> Max hit estimate - \"Inspect gear\" reads your opponent's worn gear & lists the hit & special attack max hit of their weapons.</li>" +
                         "<li><font color='green'>Added:</font> Option to hide the max hit estimate.</li>" +
+                        "<li><font color='green'>Added:</font> The ring & prayers picked for the max hit estimate are saved per opponent.</li>" +
                         "</ul>" +
                         "</body>" +
                         "</html>";

@@ -31,6 +31,10 @@ public class SessionHandler
     private final File gearFile;
     //most recent first
     private final Map<String, List<SavedGear>> playerGear = new HashMap<>();
+    private static final String PICKS_FILE_NAME = "player_picks.json";
+    private final File picksFile;
+    //the ring and prayers picked for a player in the max hit estimate, by picker
+    private Map<String, Map<String, String>> playerPicks = new HashMap<>();
 
     private static final Logger log = LoggerFactory.getLogger(SessionHandler.class);
 
@@ -50,6 +54,48 @@ public class SessionHandler
 
         this.gearFile = new File(pluginDir, GEAR_FILE_NAME);
         loadGear();
+
+        this.picksFile = new File(pluginDir, PICKS_FILE_NAME);
+        loadPicks();
+    }
+
+    private void loadPicks()
+    {
+        if (!picksFile.exists()) return;
+
+        try (Reader reader = new InputStreamReader(new FileInputStream(picksFile), StandardCharsets.UTF_8))
+        {
+            Type type = new TypeToken<Map<String, Map<String, String>>>() {}.getType();
+            Map<String, Map<String, String>> loaded = gson.fromJson(reader, type);
+            if (loaded != null)
+            {
+                playerPicks = loaded;
+            }
+        }
+        catch (IOException | JsonParseException e)
+        {
+            log.error("failed to load BH-Pages picks data..", e);
+        }
+    }
+
+    //What was last picked for the player in each max hit picker, by picker. Empty when nothing was.
+    public Map<String, String> getPicksForPlayer(String playerName)
+    {
+        return playerPicks.getOrDefault(gearKey(playerName), Collections.emptyMap());
+    }
+
+    public void updatePick(String playerName, String picker, String picked)
+    {
+        playerPicks.computeIfAbsent(gearKey(playerName), name -> new HashMap<>()).put(picker, picked);
+
+        try (Writer writer = new OutputStreamWriter(new FileOutputStream(picksFile), StandardCharsets.UTF_8))
+        {
+            gson.toJson(playerPicks, writer);
+        }
+        catch (IOException e)
+        {
+            log.error("failed to save BH-Pages picks data..", e);
+        }
     }
 
     private void loadGear()

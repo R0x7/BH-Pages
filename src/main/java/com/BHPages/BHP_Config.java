@@ -82,7 +82,7 @@ public interface BHP_Config extends Config
 			position = 7,
 			keyName = "showMelee",
 			name = "Show melee options",
-			description = "Show the melee prayer picker in the max hit estimate. Turn off if your opponents do not use melee."
+			description = "Show the melee prayer picker and melee weapons in the max hit estimate. Turn off if your opponents do not use melee."
 	)
 	default boolean showMelee()
 	{
@@ -93,7 +93,7 @@ public interface BHP_Config extends Config
 			position = 8,
 			keyName = "showRanged",
 			name = "Show ranged options",
-			description = "Show the ranged prayer, arrow and bolt pickers in the max hit estimate. Turn off if your opponents do not use ranged."
+			description = "Show the ranged prayer, arrow and bolt pickers and ranged weapons in the max hit estimate. Turn off if your opponents do not use ranged."
 	)
 	default boolean showRanged()
 	{
@@ -104,7 +104,7 @@ public interface BHP_Config extends Config
 			position = 9,
 			keyName = "showMagic",
 			name = "Show magic options",
-			description = "Show the magic prayer and spell pickers in the max hit estimate. Turn off if your opponents do not use magic."
+			description = "Show the magic prayer and spell pickers and magic weapons in the max hit estimate. Turn off if your opponents do not use magic."
 	)
 	default boolean showMagic()
 	{

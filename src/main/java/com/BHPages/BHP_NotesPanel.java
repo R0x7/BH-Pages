@@ -96,6 +96,10 @@ public class BHP_NotesPanel extends JPanel
     //All indexed by BHP_MaxHit.MELEE / RANGED / MAGIC.
     //the opponent the levels and gear below belong to: the last name looked up, not what is being typed in the search bar
     private String lookedUp = "";
+    //the pickers saved per opponent (ring and prayers), by their config key
+    private final Map<String, JComboBox<? extends Enum<?>>> opponentPickers = new HashMap<>();
+    //true while an opponent's saved picks are put back, so that isn't saved as a new pick
+    private boolean restoringPicks;
     //opponent strength, ranged and magic levels from the hiscores, -1 when unknown
     private final int[] oppLevel = {-1, -1, -1};
     //the opponent's visible gear: read by "Inspect gear", or the saved one from the last time they were inspected. null when neither.
@@ -401,30 +405,30 @@ public class BHP_NotesPanel extends JPanel
         JButton inspectButton = new JButton("Inspect gear");
         inspectButton.setToolTipText("Reads your opponent's worn gear, they must be in range.");
         inspectButton.addActionListener(evt -> inspectGear());
-        keepPicked(ringBox, "ringBox");
+        keepPicked(ringBox, "ringBox", true);
         prayerBox.setSelectedItem(BHP_MaxHit.OffensivePrayer.PIETY);
-        keepPicked(prayerBox, "prayerBox");
+        keepPicked(prayerBox, "prayerBox", true);
 
         maxHitPanel.add(inspectButton);
         maxHitPanel.add(ringBox);
         maxHitPanel.add(prayerBox);
         rangedPrayerBox.setSelectedItem(BHP_MaxHit.OffensivePrayer.RIGOUR);
-        keepPicked(rangedPrayerBox, "rangedPrayerBox");
+        keepPicked(rangedPrayerBox, "rangedPrayerBox", true);
         maxHitPanel.add(rangedPrayerBox);
         magicPrayerBox.setSelectedItem(BHP_MaxHit.OffensivePrayer.AUGURY);
-        keepPicked(magicPrayerBox, "magicPrayerBox");
+        keepPicked(magicPrayerBox, "magicPrayerBox", true);
         maxHitPanel.add(magicPrayerBox);
         //ammo and spells can't be seen either. Worst case by default.
         arrowBox.setSelectedItem(BHP_MaxHit.Arrow.DRAGON);
         arrowBox.setToolTipText("Arrows for the bows in the max hit list. The magic shortbow fires amethyst arrows at best.");
-        keepPicked(arrowBox, "arrowBox");
+        keepPicked(arrowBox, "arrowBox", false);
         maxHitPanel.add(arrowBox);
         boltBox.setSelectedItem(BHP_MaxHit.Bolt.DRAGONSTONE);
         boltBox.setToolTipText("Bolts for the crossbows in the max hit list. All but the rune crossbow are assumed to fire the dragon bolt version. The hunters' crossbows fire their own bolts.");
-        keepPicked(boltBox, "boltBox");
+        keepPicked(boltBox, "boltBox", false);
         maxHitPanel.add(boltBox);
         spellBox.setToolTipText("Spell for the magic weapons in the max hit list, with its base max hit.");
-        keepPicked(spellBox, "spellBox");
+        keepPicked(spellBox, "spellBox", false);
         maxHitPanel.add(spellBox);
 
         weaponBox.setToolTipText("Add weapons to the max hit list. Remove them with the x next to their name.");
@@ -541,6 +545,7 @@ public class BHP_NotesPanel extends JPanel
         Arrays.fill(oppLevel, -1);
         oppWeapons.clear();
         oppGear = null;
+        restorePicks(lookup);
         List<SavedGear> saved = sessionHandler.getGearForPlayer(lookup, maxSavedWeapons());
         if (!saved.isEmpty())
         {
@@ -866,7 +871,7 @@ public class BHP_NotesPanel extends JPanel
         weaponBox.addItem("Add weapon...");
         for (BHP_MaxHit.Weapon weapon : BHP_MaxHit.Weapon.values())
         {
-            if (!listed.contains(weapon))
+            if (!listed.contains(weapon) && styleShown(weapon.style))
             {
                 weaponBox.addItem(weapon.displayName);
             }
@@ -926,6 +931,12 @@ public class BHP_NotesPanel extends JPanel
         maxHitResults.repaint();
     }
 
+    //weapons of a combat style turned off in the config are left out of the max hit list
+    private boolean styleShown(int style)
+    {
+        return style == BHP_MaxHit.MELEE ? BHPconfig.showMelee() : style == BHP_MaxHit.RANGED ? BHPconfig.showRanged() : BHPconfig.showMagic();
+    }
+
     //always assume the opponent has a potion (or heart) running
     private int boosted(int style)
     {
@@ -951,6 +962,10 @@ public class BHP_NotesPanel extends JPanel
     private void addWeaponRow(String name, BHP_MaxHit.Weapon weapon)
     {
         int style = weapon.style;
+        if (!styleShown(style))
+        {
+            return;
+        }
         ItemEquipmentStats stats = weaponStats.get(weapon);
         boolean current = name.equals(oppGear.getWeaponName());
         String savedName = current ? name : oppWeapons.stream().filter(n -> BHP_MaxHit.Weapon.named(n) == weapon).findFirst().orElse(null);
@@ -1003,6 +1018,10 @@ public class BHP_NotesPanel extends JPanel
     {
         SavedGear seen = seenWeapons.get(name);
         int style = seen.getWeaponStyle();
+        if (!styleShown(style))
+        {
+            return;
+        }
         Runnable remove = name.equals(oppGear.getWeaponName()) && !lastSeen ? null : () -> removeSaved(name);
         //a thrown weapon (knives, darts, throwing axes) is its own ammo: one-handed with a ranged strength of its own
         //shortcut: the ammo of any other unlisted ranged weapon is unknown so it gets no number, add it to BHP_MaxHit.Weapon to do better
@@ -1061,9 +1080,13 @@ public class BHP_NotesPanel extends JPanel
         maxHitResults.add(new JLabel(special, JLabel.RIGHT), c);
     }
 
-    //restores the picker's last choice and saves every change, so it survives a relaunch
-    private <T extends Enum<T>> void keepPicked(JComboBox<T> box, String key)
+    //restores the picker's last choice and saves every change, so it survives a relaunch. Per opponent pickers also save it for the opponent looked up.
+    private <T extends Enum<T>> void keepPicked(JComboBox<T> box, String key, boolean perOpponent)
     {
+        if (perOpponent)
+        {
+            opponentPickers.put(key, box);
+        }
         T saved = configManager.getConfiguration("BH Pages", key, box.getItemAt(0).getDeclaringClass());
         if (saved != null)
         {
@@ -1071,9 +1094,43 @@ public class BHP_NotesPanel extends JPanel
         }
         box.addActionListener(evt ->
         {
-            configManager.setConfiguration("BH Pages", key, box.getItemAt(box.getSelectedIndex()));
+            if (restoringPicks)
+            {
+                return;
+            }
+            T picked = box.getItemAt(box.getSelectedIndex());
+            configManager.setConfiguration("BH Pages", key, picked);
+            if (perOpponent && !lookedUp.isEmpty())
+            {
+                sessionHandler.updatePick(lookedUp, key, picked.name());
+            }
             updateMaxHit();
         });
+    }
+
+    //puts back the ring and prayers last picked for this opponent, the pickers keep their last choice for anyone never picked for
+    private void restorePicks(String playerName)
+    {
+        Map<String, String> picks = sessionHandler.getPicksForPlayer(playerName);
+        restoringPicks = true;
+        try
+        {
+            for (Map.Entry<String, JComboBox<? extends Enum<?>>> picker : opponentPickers.entrySet())
+            {
+                JComboBox<? extends Enum<?>> box = picker.getValue();
+                for (int i = 0; i < box.getItemCount(); i++)
+                {
+                    if (box.getItemAt(i).name().equals(picks.get(picker.getKey())))
+                    {
+                        box.setSelectedIndex(i);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            restoringPicks = false;
+        }
     }
 
     private static JButton rowButton(String text, String tooltip, Color color, Runnable action)
@@ -1363,6 +1420,8 @@ public class BHP_NotesPanel extends JPanel
                 maxHitPanel.add(boxes[i], index++);
             }
         }
+        updateWeaponBox();
+        updateMaxHit();
         maxHitPanel.revalidate();
         maxHitPanel.repaint();
     }
